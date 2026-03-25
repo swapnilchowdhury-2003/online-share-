@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PastePort — Share text instantly</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a26;
+    --border: #2a2a3e;
+    --accent: #7c6af7;
+    --accent2: #f76a8a;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --success: #4af7a0;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glowing blobs */
+  body::after {
+    content: '';
+    position: fixed;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(124,106,247,0.08) 0%, transparent 70%);
+    top: -200px; left: -200px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .blob2 {
+    position: fixed;
+    width: 500px; height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(247,106,138,0.06) 0%, transparent 70%);
+    bottom: -150px; right: -150px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 800px;
+    padding: 48px 24px 0;
+    text-align: center;
+    animation: fadeDown 0.7s ease both;
+  }
+
+  .logo-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 42px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 10px;
+  }
+
+  h1 span {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 400;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(74,247,160,0.1);
+    border: 1px solid rgba(74,247,160,0.3);
+    color: var(--success);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 8px;
+  }
+
+  /* Tabs */
+  .tabs {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 4px;
+    margin: 36px 24px 0;
+    animation: fadeUp 0.7s 0.1s ease both;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 12px 32px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 10px;
+    transition: all 0.25s;
+    position: relative;
+  }
+
+  .tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+  }
+
+  .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 6px; left: 50%; transform: translateX(-50%);
+    width: 20px; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+  }
+
+  /* Main card */
+  .card {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 800px;
+    margin: 24px 24px 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px;
+    animation: fadeUp 0.7s 0.2s ease both;
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Upload panel */
+  label.area-label {
+    display: block;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 240px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.7;
+    padding: 18px;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,247,0.1);
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  .char-count {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  .options-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .expiry-label {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+
+  .expiry-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(74,247,160,0.08);
+    border: 1px solid rgba(74,247,160,0.2);
+    color: var(--success);
+    font-size: 12px;
+    font-family: var(--mono);
+    padding: 6px 14px;
+    border-radius: 8px;
+  }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+    animation: pulse 1.8s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .btn-primary {
+    margin-top: 20px;
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--accent), #9b8ff5);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .btn-primary:hover::after { opacity: 1; }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,106,247,0.4); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Result box */
+  .result-box {
+    display: none;
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid rgba(74,247,160,0.3);
+    border-radius: 16px;
+    padding: 24px;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .result-box.show { display: block; }
+
+  .result-title {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--success);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .result-title::before {
+    content: '✓';
+    width: 20px; height: 20px;
+    background: rgba(74,247,160,0.15);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+
+  .code-display {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+  }
+
+  .code-number {
+    font-family: var(--mono);
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: 8px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .copy-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .copy-btn.copied { border-color: var(--success); color: var(--success); }
+
+  .expiry-info {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .expiry-info .warning { color: var(--accent2); }
+
+  /* Retrieve panel */
+  .retrieve-wrap { display: flex; gap: 12px; }
+
+  .code-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 8px;
+    padding: 16px 20px;
+    outline: none;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+
+  .code-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,247,0.1);
+  }
+
+  .code-input::placeholder {
+    color: var(--muted);
+    letter-spacing: 4px;
+    font-size: 20px;
+  }
+
+  .btn-retrieve {
+    padding: 16px 28px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn-retrieve:hover { border-color: var(--accent); color: var(--accent); }
+
+  .retrieved-box {
+    display: none;
+    margin-top: 24px;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  .retrieved-box.show { display: block; }
+
+  .retrieved-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .retrieved-label {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--success);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .retrieved-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .retrieved-content {
+    width: 100%;
+    min-height: 200px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.7;
+    padding: 18px;
+    resize: vertical;
+    outline: none;
+    cursor: default;
+  }
+
+  .action-row {
+    display: flex; gap: 10px; margin-top: 12px;
+  }
+
+  .btn-action {
+    flex: 1;
+    padding: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-action:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-action.success-btn:hover { border-color: var(--success); color: var(--success); }
+
+  /* Error / info messages */
+  .msg {
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-top: 16px;
+    display: none;
+  }
+
+  .msg.show { display: block; }
+  .msg.error { background: rgba(247,106,138,0.1); border: 1px solid rgba(247,106,138,0.3); color: var(--accent2); }
+  .msg.info { background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.3); color: #a599f7; }
+
+  /* Footer */
+  footer {
+    position: relative;
+    z-index: 10;
+    margin: 40px 24px 32px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 480px) {
+    .retrieve-wrap { flex-direction: column; }
+    .code-input { font-size: 22px; letter-spacing: 6px; }
+    .code-number { font-size: 28px; letter-spacing: 6px; }
+    .action-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob2"></div>
+
+<header>
+  <div class="logo-mark">
+    <div class="logo-icon">📋</div>
+    <span class="logo-text">PastePort</span>
+  </div>
+  <h1>Share text with a <span>6-digit code</span></h1>
+  <p class="subtitle">// paste · generate · share · access anywhere</p>
+  <span class="badge">⏱ expires in 24 hours</span>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('upload')">📤 &nbsp;Upload Paste</button>
+  <button class="tab" onclick="switchTab('retrieve')">📥 &nbsp;Retrieve Paste</button>
+</div>
+
+<div class="card">
+
+  <!-- UPLOAD PANEL -->
+  <div class="panel active" id="panel-upload">
+    <label class="area-label" for="paste-input">✦ your content</label>
+    <textarea id="paste-input" placeholder="Paste your text, code, notes, or anything here...&#10;&#10;It will be accessible for 24 hours using the generated code." oninput="updateCharCount()"></textarea>
+    <div class="char-count"><span id="char-count">0</span> characters</div>
+
+    <div class="options-row">
+      <span class="expiry-label">Auto expiry:</span>
+      <div class="expiry-badge">
+        <div class="dot"></div>
+        24 hours from upload
+      </div>
+    </div>
+
+    <button class="btn-primary" id="upload-btn" onclick="uploadPaste()">
+      Generate Access Code
+    </button>
+
+    <div class="msg error" id="upload-error"></div>
+
+    <div class="result-box" id="result-box">
+      <div class="result-title">Paste uploaded successfully</div>
+      <div class="code-display">
+        <div class="code-number" id="result-code">------</div>
+        <button class="copy-btn" id="copy-code-btn" onclick="copyCode()">Copy Code</button>
+      </div>
+      <div class="expiry-info">
+        <span class="warning">⏱</span>
+        Expires: <span id="expiry-time">—</span>
+        &nbsp;·&nbsp; Share this 6-digit code with anyone
+      </div>
+    </div>
+  </div>
+
+  <!-- RETRIEVE PANEL -->
+  <div class="panel" id="panel-retrieve">
+    <label class="area-label" for="code-input">✦ enter access code</label>
+    <div class="retrieve-wrap">
+      <input type="text" class="code-input" id="code-input"
+             placeholder="000000" maxlength="6"
+             oninput="this.value = this.value.replace(/\D/g,'')"
+             onkeydown="if(event.key==='Enter') retrievePaste()">
+      <button class="btn-retrieve" onclick="retrievePaste()">Fetch →</button>
+    </div>
+
+    <div class="msg error" id="retrieve-error"></div>
+    <div class="msg info" id="retrieve-info"></div>
+
+    <div class="retrieved-box" id="retrieved-box">
+      <div class="retrieved-header">
+        <span class="retrieved-label">✓ Content retrieved</span>
+        <span class="retrieved-meta" id="retrieved-meta"></span>
+      </div>
+      <textarea class="retrieved-content" id="retrieved-content" readonly></textarea>
+      <div class="action-row">
+        <button class="btn-action success-btn" onclick="copyContent()">📋 Copy Content</button>
+        <button class="btn-action" onclick="downloadContent()">⬇ Download .txt</button>
+        <button class="btn-action" onclick="clearRetrieve()">✕ Clear</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <div>No login required · No account needed · Works from any device</div>
+  <div style="margin-top:6px">Data stored via <a href="https://dpaste.com" target="_blank">dpaste.com</a> API · Auto-deleted after 24h</div>
+</footer>
+
+<script>
+// ─── Tab switching ────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', (i === (tab === 'upload' ? 0 : 1)));
+  });
+  document.querySelectorAll('.panel').forEach((p,i) => {
+    p.classList.toggle('active', (i === (tab === 'upload' ? 0 : 1)));
+  });
+}
+
+// ─── Character count ──────────────────────────────────────────────
+function updateCharCount() {
+  const len = document.getElementById('paste-input').value.length;
+  document.getElementById('char-count').textContent = len.toLocaleString();
+}
+
+// ─── Upload paste ─────────────────────────────────────────────────
+async function uploadPaste() {
+  const content = document.getElementById('paste-input').value.trim();
+  const errorEl = document.getElementById('upload-error');
+  const btn = document.getElementById('upload-btn');
+
+  hideEl('upload-error');
+  hideEl('result-box');
+
+  if (!content) {
+    showMsg('upload-error', '⚠ Please paste some content before generating a code.');
+    return;
+  }
+
+  if (content.length > 100000) {
+    showMsg('upload-error', '⚠ Content too large. Maximum 100,000 characters allowed.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Uploading...';
+
+  try {
+    // Use dpaste.com API - free, no auth needed, public
+    const formData = new FormData();
+    formData.append('content', content);
+    formData.append('syntax', 'text');
+    formData.append('expiry_days', '1');
+    formData.append('title', 'PastePort share');
+
+    const res = await fetch('https://dpaste.com/api/v2/', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!res.ok) throw new Error('Upload failed');
+
+    const url = (await res.text()).trim(); // e.g. https://dpaste.com/XXXXXXXX
+    // Extract the paste ID from the URL
+    const pasteId = url.replace('https://dpaste.com/', '').replace(/\/$/, '');
+
+    // Generate a 6-digit numeric code and store the mapping in localStorage
+    const code = generateCode();
+    const expiryTime = Date.now() + 24 * 60 * 60 * 1000;
+
+    // Store: code → {pasteId, expiry}
+    const store = getStore();
+    store[code] = { pasteId, expiry: expiryTime };
+    saveStore(store);
+
+    // Show result
+    document.getElementById('result-code').textContent = code;
+    const expDate = new Date(expiryTime);
+    document.getElementById('expiry-time').textContent =
+      expDate.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+    document.getElementById('result-box').classList.add('show');
+    btn.innerHTML = '✓ Code Generated! Upload Another?';
+    btn.disabled = false;
+
+  } catch(e) {
+    showMsg('upload-error', '⚠ Upload failed. Check your connection and try again.');
+    btn.innerHTML = 'Generate Access Code';
+    btn.disabled = false;
+  }
+}
+
+// ─── Retrieve paste ───────────────────────────────────────────────
+async function retrievePaste() {
+  const code = document.getElementById('code-input').value.trim();
+
+  hideEl('retrieve-error');
+  hideEl('retrieve-info');
+  hideEl('retrieved-box');
+
+  if (code.length !== 6 || !/^\d{6}$/.test(code)) {
+    showMsg('retrieve-error', '⚠ Please enter a valid 6-digit numeric code.');
+    return;
+  }
+
+  const store = getStore();
+  const entry = store[code];
+
+  if (!entry) {
+    showMsg('retrieve-error', '⚠ Code not found. Make sure you\'re on the same device/browser that uploaded, or the code may be invalid.');
+    return;
+  }
+
+  if (Date.now() > entry.expiry) {
+    delete store[code];
+    saveStore(store);
+    showMsg('retrieve-error', '⏱ This paste has expired (24-hour limit reached). Please ask for a new upload.');
+    return;
+  }
+
+  showMsg('retrieve-info', '⏳ Fetching content...');
+
+  try {
+    const res = await fetch(`https://dpaste.com/${entry.pasteId}.txt`);
+    if (!res.ok) throw new Error('Not found');
+    const text = await res.text();
+
+    hideEl('retrieve-info');
+
+    const remaining = Math.ceil((entry.expiry - Date.now()) / 1000 / 60 / 60);
+    document.getElementById('retrieved-meta').textContent =
+      `~${remaining}h remaining · code ${code}`;
+
+    document.getElementById('retrieved-content').value = text;
+    document.getElementById('retrieved-box').classList.add('show');
+
+  } catch(e) {
+    hideEl('retrieve-info');
+    showMsg('retrieve-error', '⚠ Could not fetch content. The paste may have been deleted from the server.');
+  }
+}
+
+// ─── Copy code ────────────────────────────────────────────────────
+function copyCode() {
+  const code = document.getElementById('result-code').textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    const btn = document.getElementById('copy-code-btn');
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = 'Copy Code';
+      btn.classList.remove('copied');
+    }, 2000);
+  });
+}
+
+// ─── Copy content ─────────────────────────────────────────────────
+function copyContent() {
+  const content = document.getElementById('retrieved-content').value;
+  navigator.clipboard.writeText(content).then(() => {
+    const btn = event.target;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy Content', 2000);
+  });
+}
+
+// ─── Download content ─────────────────────────────────────────────
+function downloadContent() {
+  const content = document.getElementById('retrieved-content').value;
+  const blob = new Blob([content], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `pasteport-${document.getElementById('code-input').value}.txt`;
+  a.click();
+}
+
+// ─── Clear retrieve ───────────────────────────────────────────────
+function clearRetrieve() {
+  document.getElementById('code-input').value = '';
+  hideEl('retrieved-box');
+  hideEl('retrieve-error');
+  hideEl('retrieve-info');
+}
+
+// ─── Generate 6-digit code ────────────────────────────────────────
+function generateCode() {
+  const store = getStore();
+  let code;
+  do {
+    code = String(Math.floor(100000 + Math.random() * 900000));
+  } while (store[code]);
+  return code;
+}
+
+// ─── LocalStorage helpers ─────────────────────────────────────────
+function getStore() {
+  try {
+    const raw = localStorage.getItem('pasteport_v1');
+    const store = raw ? JSON.parse(raw) : {};
+    // Clean expired entries
+    const now = Date.now();
+    Object.keys(store).forEach(k => {
+      if (store[k].expiry && now > store[k].expiry) delete store[k];
+    });
+    return store;
+  } catch { return {}; }
+}
+
+function saveStore(store) {
+  try { localStorage.setItem('pasteport_v1', JSON.stringify(store)); } catch {}
+}
+
+// ─── UI helpers ───────────────────────────────────────────────────
+function showMsg(id, text) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.add('show');
+}
+
+function hideEl(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+// ─── Auto-check URL for code param ───────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  if (code && /^\d{6}$/.test(code)) {
+    switchTab('retrieve');
+    document.getElementById('code-input').value = code;
+    retrievePaste();
+  }
+});
+</script>
+</body>
+</html>
